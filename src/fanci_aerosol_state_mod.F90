@@ -900,7 +900,7 @@ contains
     logical, intent(in), optional :: cloudbourne
     logical, intent(in), optional :: ambient
     integer, intent(in) :: ncol, nlev
-   
+
     character(len=*)    :: subname = 'tend_constructor'
 
     allocate(self%num_tend(ncol, nlev, aero_props%nbins()))
@@ -923,7 +923,7 @@ contains
        allocate(self%mmr_cw_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
        self%num_cw_tend = 0._r8
        self%mmr_cw_tend = 0._r8
-    end if   
+    end if
 
     self%num_tend = 0._r8
     self%mmr_tend = 0._r8
@@ -932,7 +932,7 @@ contains
 
   subroutine tend_destructor(self)
     class(fanci_aerosol_tend), intent(inout) :: self
-    
+
     character(len=*) :: subname = 'tend_destructor'
 
     deallocate(self%num_tend, self%mmr_tend)
@@ -943,26 +943,26 @@ contains
 
   end subroutine tend_destructor
 
-  subroutine reset(self, ncol, nlev)
+  subroutine fanci_tend_reset(self, ncol, nlev)
     class(fanci_aerosol_tend), intent(inout) :: self
     integer, intent(in) :: ncol, nlev
-    
-    character(len=*) :: subname = 'reset'
+
+    character(len=*) :: subname = 'fanci_tend_reset'
 
     ! check size of tend against ncol and nlev coming in -> if different, deallocate
     if ( self%do_ambient ) then
        if ( (size(self%mmr_tend, 1) /= ncol) .or. ( size(self%mmr_tend, 2 ) /= nlev) ) then
           deallocate(self%mmr_tend, self%num_tend)
-          allocate(self%num_tend(ncol, nlev, aero_props%nbins()), self%mmr_tend(ncol, nlev, aero_props%nranges(),
-          aero_props%nspecies_tot()))
+          allocate(self%num_tend(ncol, nlev, aero_props%nbins()), self%mmr_tend(ncol, nlev, &
+                    aero_props%nranges(), aero_props%nspecies_tot()))
        end if
     end if
-    
+
     if ( self%do_cloudbourne ) then
        if ( (size(self%mmr_cw_tend, 1) /= ncol) .or. ( size(self%mmr_cw_tend, 2 ) /= nlev) ) then
           deallocate(self%mmr_cw_tend, self%num_cw_tend)
-          allocate(self%mmr_cw_tend(ncol, nlev, aero_props%nbins()), self%num_cw_tend(ncol, nlev, aero_props%nranges(),
-          aero_props%nspecies_tot()))
+          allocate(self%mmr_cw_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()), &
+                    self%num_cw_tend(ncol, nlev, aero_props%nbins()))
        end if
     end if
 
@@ -971,12 +971,13 @@ contains
     self%num_cw_tend = 0._r8
     self%mmr_cw_tend = 0._r8
 
-  end subroutine reset
+  end subroutine fanci_tend_reset
 
-  subroutine add_tendency(self, tend2)
+  subroutine fanci_tend_add_tendency(self, tend2)
     class(fanci_aerosol_tend), intent(inout) :: self
+    class(fanci_aerosol_tend), intent(in) :: tend2
 
-    character(len=*) :: subname = 'add_tendency'
+    character(len=*) :: subname = 'fanci_tend_add_tendency'
 
     self%num_tend = self%num_tend + tend2%num_tend
     self%mmr_tend = self%mmr_tend + tend2%mmr_tend
@@ -986,6 +987,6 @@ contains
        self%mmr_cw_tend = self%mmr_cw_tend + tend2%mmr_cw_tend
     end if
 
-  end subroutine add tendency
+  end subroutine fanci_tend_add_tendency
 
 end module fanci_aerosol_state_mod
