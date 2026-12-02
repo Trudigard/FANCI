@@ -1,4 +1,5 @@
 module fanci_aerosol_state_mod
+! TODO: remove pcols, pver, add them to the call list (and use ncols, and nlev)
 ! TODO: make cloud borne tracers
   use shr_kind_mod, only: r8 => shr_kind_r8
   use shr_spfn_mod, only: erf => shr_spfn_erf
@@ -95,16 +96,21 @@ module fanci_aerosol_state_mod
   end interface fanci_aerosol_state
 
   type, extends(aerosol_tend) :: fanci_aerosol_tend
-     ! internal tendencies?
+     logical               :: do_cloudbourne
+     logical               :: do_ambient
+     real(r8), allocatable :: num_tend(:,:,:)      ! col, lev, bin
+     real(r8), allocatable :: num_cw_tend(:,:,:)   ! col, lev, bin
+     real(r8), allocatable :: mmr_tend(:,:,:,:)    ! col, lev, range, species
+     real(r8), allocatable :: mmr_cw_tend(:,:,:,:) ! col, lev, range, species
   contains
      procedure :: reset => fanci_tend_reset
      procedure :: add_tendency => fanci_tend_add_tendency
 
-     final :: destructor
+     final :: tend_destructor
   end type fanci_aerosol_tend
 
   interface fanci_aerosol_tend
-     procedure :: constructor
+     procedure :: tend_constructor
   end interface fanci_aerosol_tend
 
   real(r8), parameter :: rho_aer_fallback = 1000._r8   ! kg/m3; only used where a range holds no aerosol
@@ -887,5 +893,99 @@ contains
                         * self%ambient_total_bin_mmr(self%sec_aero_props, bin_ndx, col_ndx, lyr_ndx)
 
   end function bin_species_mmr
+
+  function tend_constructor(self, aero_props, ncol, nlev, cloudbourne, ambient)
+    class(fanci_aerosol_tend), intent(inout)    :: self
+    class(fanci_aerosol_properties), intent(in) :: aero_props
+    logical, intent(in), optional :: cloudbourne
+    logical, intent(in), optional :: ambient
+    integer, intent(in) :: ncol, nlev
+   
+    character(len=*)    :: subname = 'tend_constructor'
+
+    allocate(self%num_tend(ncol, nlev, aero_props%nbins()))
+    allocate(self%mmr_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
+
+    if ( present(cloudbourne)) then
+       self%do_cloudbourne = cloudbourne
+    else
+       self%do_cloudbourne = .false.
+    end if
+
+    if ( present(ambient) ) then
+       self%do_ambient = ambient
+    else
+       self%do_ambient = .true.
+    end if
+
+    if (self%do_cloudbourne) then
+       allocate(self%num_cw_tend(ncol, nlev, aero_props%nbins()))
+       allocate(self%mmr_cw_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
+       self%num_cw_tend = 0._r8
+       self%mmr_cw_tend = 0._r8
+    end if   
+
+    self%num_tend = 0._r8
+    self%mmr_tend = 0._r8
+
+  end function tend_constructor
+
+  subroutine tend_destructor(self)
+    class(fanci_aerosol_tend), intent(inout) :: self
+    
+    character(len=*) :: subname = 'tend_destructor'
+
+    deallocate(self%num_tend, self%mmr_tend)
+    if (self%do_cloudbourne) then
+       deallocate(self%num_cw_tend, self%mmr_cw_tend)
+       self%do_cloudbourne = .false.
+    end if
+
+  end subroutine tend_destructor
+
+  subroutine reset(self, ncol, nlev)
+    class(fanci_aerosol_tend), intent(inout) :: self
+    integer, intent(in) :: ncol, nlev
+    
+    character(len=*) :: subname = 'reset'
+
+    ! check size of tend against ncol and nlev coming in -> if different, deallocate
+    if ( self%do_ambient ) then
+       if ( (size(self%mmr_tend, 1) /= ncol) .or. ( size(self%mmr_tend, 2 ) /= nlev) ) then
+          deallocate(self%mmr_tend, self%num_tend)
+          allocate(self%num_tend(ncol, nlev, aero_props%nbins()), self%mmr_tend(ncol, nlev, aero_props%nranges(),
+          aero_props%nspecies_tot()))
+       end if
+    end if
+    
+    if ( self%do_cloudbourne ) then
+       if ( (size(self%mmr_cw_tend, 1) /= ncol) .or. ( size(self%mmr_cw_tend, 2 ) /= nlev) ) then
+          deallocate(self%mmr_cw_tend, self%num_cw_tend)
+          allocate(self%mmr_cw_tend(ncol, nlev, aero_props%nbins()), self%num_cw_tend(ncol, nlev, aero_props%nranges(),
+          aero_props%nspecies_tot()))
+       end if
+    end if
+
+    self%num_tend = 0._r8
+    self%mmr_tend = 0._r8
+    self%num_cw_tend = 0._r8
+    self%mmr_cw_tend = 0._r8
+
+  end subroutine reset
+
+  subroutine add_tendency(self, tend2)
+    class(fanci_aerosol_tend), intent(inout) :: self
+
+    character(len=*) :: subname = 'add_tendency'
+
+    self%num_tend = self%num_tend + tend2%num_tend
+    self%mmr_tend = self%mmr_tend + tend2%mmr_tend
+
+    if (self%do_cloudbourne) then
+       self%num_cw_tend = self%num_cw_tend + tend2%num_cw_tend
+       self%mmr_cw_tend = self%mmr_cw_tend + tend2%mmr_cw_tend
+    end if
+
+  end subroutine add tendency
 
 end module fanci_aerosol_state_mod
