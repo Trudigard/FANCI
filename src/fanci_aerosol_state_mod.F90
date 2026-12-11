@@ -821,9 +821,8 @@ contains
 
   end function bin_dry_density
 
-  subroutine update_range(self, irange, ncol, mmr_tend)
+  subroutine update_range(self, irange, ncol)
     class(fanci_aerosol_state), intent(inout) :: self
-    real(r8), optional, intent(in) :: mmr_tend(:,:,:) ! shape aero_props%range_nspecies (ncol, pver, range_nspecies) -> one array for one range
     integer, intent(in)  :: irange
     integer, intent(in)  :: ncol                 ! number of columns
     integer              :: ispec, ibin, ispecprop
@@ -833,13 +832,6 @@ contains
     range_dry_volume = 0._r8
     range_total_mmr = 0._r8
 
-    ! update mmr of each component if mmr tendency has been passed as an argument
-    ! else: update other state variables with mmr from before
-    if ( present(mmr_tend) ) then
-        self%state%q(:ncol,:pver, self%aero_range_state(irange)%transport_ndx(:)) = &
-        self%state%q(:ncol,:pver, self%aero_range_state(irange)%transport_ndx(:)) + mmr_tend(:,:,:)
-! TODO: fix this, use ptend!!?
-    end if
     ! reset density and hygroscopicity
     self%aero_range_state(irange)%dry_density = 0._r8
     self%aero_range_state(irange)%hygroscopicity = 0._r8
