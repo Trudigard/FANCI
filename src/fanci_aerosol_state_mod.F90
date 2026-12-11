@@ -86,7 +86,8 @@ module fanci_aerosol_state_mod
      procedure :: wgtpct                  ! TODO
      procedure :: bin_dry_density               ! done
      procedure :: update_range                  ! done
-     procedure :: bin_species_mmr               !done, duplicate of get_ambient_mmr?
+     procedure :: bin_species_mmr               !done, duplicate of get_ambient_mmr?#
+     procedure :: update_state
      final :: destructor
 
   end type fanci_aerosol_state
@@ -894,49 +895,77 @@ contains
 
   end function bin_species_mmr
 
-!=====================================================================================================
-! AEROSOL TENDENCY OBJECT
-! ====================================================================================================
+  !------------------------------------------------------------------------------
+  ! update internal aerosol state from aerosol tendency
+  !------------------------------------------------------------------------------
+  subroutine update_state(self, aero_tend)
+    class(fanci_aerosol_state), intent(inout) :: self
+    class(aerosol_tend), intent(in) :: aero_tend
+
+    select type(aero_tend)
+    type is(fanci_aerosol_tend)
+    ! update cloudbourne tracers
+        self%bin_numconc_cw = self%bin_numconc_cw + aero_tend%num_cw_tend
+        do irange = 1, self%sec_aero_props%nranges()
+            self%aero_range_state(irange)%mmr_cw = self%aero_range_state(irange)%mmr_cw + aero_tend%mmr_cw_tend(:,:,irange,:)
+            ! update other internal range variables
+            self%update_range(irange, self%ncol)
+        end do
+    class default
+        call endrun(subname//': aero_tend is not of type fanci_aerosol_tend')
+    end select
+
+  end subroutine update_state
+
+  !=====================================================================================================
+  ! AEROSOL TENDENCY OBJECT
+  ! ====================================================================================================
 
   function tend_constructor(aero_props, ncol, nlev, cloudbourne, ambient) result(newobj)
     class(fanci_aerosol_tend), pointer     :: newobj
-    class(fanci_aerosol_properties), intent(in) :: aero_props
+    class(aerosol_properties), intent(in) :: aero_props
     logical, intent(in), optional :: cloudbourne
     logical, intent(in), optional :: ambient
     integer, intent(in) :: ncol, nlev
 
     character(len=*), parameter :: subname = 'tend_constructor'
+    
+    select type(aero_props)
+    type is(fanci_aerosol_properties)
+        allocate(newobj%num_tend(ncol, nlev, aero_props%nbins()))
+        allocate(newobj%mmr_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
 
-    allocate(newobj%num_tend(ncol, nlev, aero_props%nbins()))
-    allocate(newobj%mmr_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
+        if ( present(cloudbourne)) then
+            newobj%do_cloudbourne = cloudbourne
+        else
+            newobj%do_cloudbourne = .false.
+        end if
 
-    if ( present(cloudbourne)) then
-       newobj%do_cloudbourne = cloudbourne
-    else
-       newobj%do_cloudbourne = .false.
-    end if
+        if ( present(ambient) ) then
+            newobj%do_ambient = ambient
+        else
+            newobj%do_ambient = .true.
+        end if
 
-    if ( present(ambient) ) then
-       newobj%do_ambient = ambient
-    else
-       newobj%do_ambient = .true.
-    end if
+        if (newobj%do_cloudbourne) then
+            allocate(newobj%num_cw_tend(ncol, nlev, aero_props%nbins()))
+            allocate(newobj%mmr_cw_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
+            newobj%num_cw_tend = 0._r8
+            newobj%mmr_cw_tend = 0._r8
+        end if
 
-    if (newobj%do_cloudbourne) then
-       allocate(newobj%num_cw_tend(ncol, nlev, aero_props%nbins()))
-       allocate(newobj%mmr_cw_tend(ncol, nlev, aero_props%nranges(), aero_props%nspecies_tot()))
-       newobj%num_cw_tend = 0._r8
-       newobj%mmr_cw_tend = 0._r8
-    end if
+        newobj%num_tend = 0._r8
+        newobj%mmr_tend = 0._r8
+    
+    class default
+        call endrun(subname//': aero_props is not of type fanci_aerosol_properties')
+    end select
+  
+end function tend_constructor
 
-    newobj%num_tend = 0._r8
-    newobj%mmr_tend = 0._r8
-
-  end function tend_constructor
-
-!----------------------------------------------------------------------------------------------------
-! Tendency Destructor
-!----------------------------------------------------------------------------------------------------
+  !----------------------------------------------------------------------------------------------------
+  ! Tendency Destructor
+  !----------------------------------------------------------------------------------------------------
   subroutine tend_destructor(self)
     type(fanci_aerosol_tend), intent(inout) :: self
 
@@ -950,9 +979,9 @@ contains
 
   end subroutine tend_destructor
 
-!----------------------------------------------------------------------------------------------------
-! Reset all tendencies to zero
-!----------------------------------------------------------------------------------------------------
+  !----------------------------------------------------------------------------------------------------
+  ! Reset all tendencies to zero
+  !----------------------------------------------------------------------------------------------------
   subroutine fanci_tend_reset(self, aero_props, ncol, nlev)
     class(fanci_aerosol_tend), intent(inout) :: self
     class(aerosol_properties), intent(in) :: aero_props
@@ -988,9 +1017,9 @@ contains
     end select
   end subroutine fanci_tend_reset
 
-!----------------------------------------------------------------------------------------------------
-! Add a tendency tend2 to the current tendency in self
-!----------------------------------------------------------------------------------------------------
+  !----------------------------------------------------------------------------------------------------
+  ! Add a tendency tend2 to the current tendency in self
+  !----------------------------------------------------------------------------------------------------
   subroutine fanci_tend_add_tendency(self, tend2)
     class(fanci_aerosol_tend), intent(inout) :: self
     class(aerosol_tend), intent(in) :: tend2
