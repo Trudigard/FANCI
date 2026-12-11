@@ -821,6 +821,9 @@ contains
 
   end function bin_dry_density
 
+  !-----------------------------------------------------------------------------------
+  ! Updates state variables in fanci_state, such as dry/wet(TODO) density, hygroscopicity, ...
+  !-----------------------------------------------------------------------------------
   subroutine update_range(self, irange, ncol)
     class(fanci_aerosol_state), intent(inout) :: self
     integer, intent(in)  :: irange
@@ -828,6 +831,9 @@ contains
     integer              :: ispec, ibin, ispecprop
     real(r8)             :: range_dry_volume(ncol, pver)
     real(r8)             :: range_total_mmr(ncol, pver)
+
+! TODO: how to handle _cw aerosol?
+! TODO: add wet density
 
     range_dry_volume = 0._r8
     range_total_mmr = 0._r8
