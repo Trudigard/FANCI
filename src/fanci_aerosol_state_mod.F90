@@ -907,7 +907,8 @@ contains
     ! update cloudbourne tracers
         self%bin_numconc_cw = self%bin_numconc_cw + aero_tend%num_cw_tend
         do irange = 1, self%sec_aero_props%nranges()
-            self%aero_range_state(irange)%mmr_cw = self%aero_range_state(irange)%mmr_cw + aero_tend%mmr_cw_tend(:,:,irange,:)
+            self%aero_range_state(irange)%mmr_cw(:,:,:) = self%aero_range_state(irange)%mmr_cw(:,:,:) &
+                        + aero_tend%mmr_cw_tend(:,:,irange,self%sec_aero_props%range_nspecies(irange))
             ! update other internal range variables
             self%update_range(irange, self%ncol)
         end do
