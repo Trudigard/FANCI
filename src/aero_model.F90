@@ -532,7 +532,7 @@ end function aero_model_get_state
                 call dust_sediment_tend(ncol, dt, state%pint(:,:), state%pmid, state%pdel, state%t, bin_num(:,:), pvmzaer, bin_num_tend(:,:, ibin), sflx_num )
                 call dust_sediment_tend(ncol, dt, state%pint(:,:), state%pmid, state%pdel, state%t, bin_mmr_tot(:,:), pvmzaer, bin_mmr_tend(:,:), sflx )
                 ! calculate #/kg tendency and put tendency to state
-                aero_tend%num_tend = bin_num_tend
+                aero_tend%num_tend(:ncol,:,:) = bin_num_tend(:ncol,:,:)
 
                 dep_trb = 0._r8
                 dep_grv = 0._r8
