@@ -20,7 +20,7 @@ module aero_model
   use cam_history,       only: outfld
   use infnan,            only: nan, assignment(=)
   use fanci_aerosol_properties_mod, only: fanci_aerosol_properties
-  use fanci_aerosol_state_mod, only: fanci_aerosol_state, aero_state_ptr
+  use fanci_aerosol_state_mod, only: fanci_aerosol_state, aero_state_ptr, fanci_aerosol_tend
   use string_utils,      only: int2str
 
   implicit none
@@ -66,6 +66,7 @@ module aero_model
   !type(fanci_aerosol_state), pointer :: aero_state=>null()
 
   type(aero_state_ptr), allocatable :: master_aero_state(:)
+  type(fanci_aerosol_tend), pointer :: aero_tend=>null()
 
 contains
 
@@ -408,13 +409,15 @@ end function aero_model_get_state
     real(r8) :: bin_mmr_tend(pcols, pver)
     real(r8) :: bin_mmr_tot(pcols, pver)
     real(r8), pointer :: bin_num(:,:)                ! number concentration in #/kg
-    real(r8), pointer :: range_mmr(:,:)              ! mass mixing ratio in kg/kg
     real(r8), allocatable :: bin_num_tend(:,:,:)     ! pcols, pver, nbins
     real(r8), allocatable :: range_mmr_tend(:,:,:) ! pcols, pver, nranges
     character(len=15) :: species_tracername
 
     character(len=*), parameter :: subname = 'aero_model_drydep'
 
+! TODO: move to where this should be
+! no cloudbourne?
+    aero_tend => fanci_aerosol_tend(aero_props, ncol, nlev)
     nbins = aero_props%nbins()
 
     allocate(bin_num_tend(pcols, pver, aero_props%nbins()), stat=ierr)
@@ -529,7 +532,7 @@ end function aero_model_get_state
                 call dust_sediment_tend(ncol, dt, state%pint(:,:), state%pmid, state%pdel, state%t, bin_num(:,:), pvmzaer, bin_num_tend(:,:, ibin), sflx_num )
                 call dust_sediment_tend(ncol, dt, state%pint(:,:), state%pmid, state%pdel, state%t, bin_mmr_tot(:,:), pvmzaer, bin_mmr_tend(:,:), sflx )
                 ! calculate #/kg tendency and put tendency to state
-                bin_num = bin_num + bin_num_tend(:ncol,:, ibin)*dt
+                aero_tend%num_tend = bin_num_tend
 
                 dep_trb = 0._r8
                 dep_grv = 0._r8
@@ -559,15 +562,13 @@ end function aero_model_get_state
         do ispec = 1, aero_props%range_nspecies(irange)
             sflx_range_species = 0._r8
             species_tracername = ''
-            range_mmr => null()
 
             ! mass fraction of each species
             massfrac(:ncol,:) = master_aero_state(lchnk)%ptr%aero_range_state(irange)%massfrac(:,:,ispec)
 
             ! move tendency into aero range state
             bin_ndx = aero_props%range_bounds(irange, 1)
-            call master_aero_state(lchnk)%ptr%get_ambient_mmr_0list(ispec, bin_ndx, range_mmr)
-            range_mmr(:ncol,:) = range_mmr(:ncol,:) + range_mmr_tend(:ncol,:,irange)*massfrac(:ncol, :)*dt
+            aero_tend%mmr_tend(:ncol, :, irange, ispec) = range_mmr_tend(:ncol,:,irange)*massfrac(:ncol, :)
 
             ! use mass fractions at lowest level to get surface flux TODO: sedimentation out of higher layers?
             do icol = 1, ncol
