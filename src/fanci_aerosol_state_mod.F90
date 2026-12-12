@@ -903,7 +903,7 @@ contains
     real(r8), intent(in)             :: dt
 
     ! local
-    integer :: m, k
+    integer :: m
     integer :: ibin, irange, ispec
     integer :: ncol
 
@@ -919,13 +919,13 @@ contains
     ! update state%q
     do ibin = 1, self%sec_aero_props%nbins()
         m = self%num_transport_ndx(ibin)
-        state%q(:ncol,k,m) = state%q(:ncol,k,m) + aero_tend_obj%num_tend(:ncol,k,ibin) * dt
+        state%q(:ncol,:,m) = state%q(:ncol,:,m) + aero_tend_obj%num_tend(:ncol,:,ibin) * dt
     end do
         
     do irange = 1, self%sec_aero_props%nranges()
         do ispec = 1, self%range_nspecies(irange)
             m = self%aero_range_state(irange)%transport_ndx(ispec)
-            state%q(:ncol,k,m) = state%q(:ncol,k,m) + aero_tend_obj%mmr_tend(:ncol,k,irange,ispec) * dt
+            state%q(:ncol,:,m) = state%q(:ncol,:,m) + aero_tend_obj%mmr_tend(:ncol,:,irange,ispec) * dt
         end do
     end do
 
