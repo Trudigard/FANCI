@@ -896,12 +896,39 @@ contains
   !------------------------------------------------------------------------------
   ! update internal aerosol state from aerosol tendency
   !------------------------------------------------------------------------------
-  subroutine update_state(self, aero_tend)
+  subroutine update_state(self, aero_tend, dt, state)
     class(fanci_aerosol_state), intent(inout) :: self
-    class(aerosol_tend), intent(in) :: aero_tend
+    class(aerosol_tend), intent(in)  :: aero_tend
+    class(physics_state), intent(in) :: state
+    real(r8), intent(in)             :: dt
+
+    ! local
+    integer :: m, k
+    integer :: ibin, irange, ispec
+    integer :: ncol
+
+    character(len=*), parameter     :: subname = 'update_state'
+
+    ncol = self%ncol
+! TODO: dt?
+! move state out?
 
     select type(aero_tend)
     type is(fanci_aerosol_tend)
+
+    ! update state%q
+    do ibin = 1, self%sec_aero_props%nbins()
+        m = self%num_transport_ndx(ibin)
+        state%q(:ncol,k,m) = state%q(:ncol,k,m) + aero_tend_obj%num_tend(:ncol,k,ibin) * dt
+    end do
+        
+    do irange = 1, self%sec_aero_props%nranges()
+        do ispec = 1, self%range_nspecies(irange)
+            m = self%aero_range_state(irange)%transport_ndx(ispec)
+            state%q(:ncol,k,m) = state%q(:ncol,k,m) + aero_tend_obj%mmr_tend(:ncol,k,irange,ispec) * dt
+        end do
+    end do
+
     ! update cloudbourne tracers
         self%bin_numconc_cw = self%bin_numconc_cw + aero_tend%num_cw_tend
         do irange = 1, self%sec_aero_props%nranges()
