@@ -899,7 +899,7 @@ contains
   subroutine update_state(self, aero_tend, dt, state)
     class(fanci_aerosol_state), intent(inout) :: self
     class(aerosol_tend), intent(in)  :: aero_tend
-    class(physics_state), intent(in) :: state
+    class(physics_state), intent(inout) :: state
     real(r8), intent(in)             :: dt
 
     ! local
@@ -950,9 +950,9 @@ contains
   function tend_constructor(aero_props, ncol, nlev, cloudbourne, ambient) result(newobj)
     class(fanci_aerosol_tend), pointer     :: newobj
     class(aerosol_properties), intent(in) :: aero_props
+    integer, intent(in) :: ncol, nlev
     logical, intent(in), optional :: cloudbourne
     logical, intent(in), optional :: ambient
-    integer, intent(in) :: ncol, nlev
 
     character(len=*), parameter :: subname = 'tend_constructor'
     
