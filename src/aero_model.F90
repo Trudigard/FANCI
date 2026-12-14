@@ -417,7 +417,7 @@ end function aero_model_get_state
 
 ! TODO: move to where this should be
 ! no cloudbourne?
-    aero_tend => fanci_aerosol_tend(aero_props, ncol, nlev)
+    aero_tend => fanci_aerosol_tend(aero_props, ncol, pver)
     nbins = aero_props%nbins()
 
     allocate(bin_num_tend(pcols, pver, aero_props%nbins()), stat=ierr)

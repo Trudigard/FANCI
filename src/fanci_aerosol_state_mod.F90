@@ -896,10 +896,9 @@ contains
   !------------------------------------------------------------------------------
   ! update internal aerosol state from aerosol tendency
   !------------------------------------------------------------------------------
-  subroutine update_state(self, aero_tend, dt, state)
+  subroutine update_state(self, aero_tend, dt)
     class(fanci_aerosol_state), intent(inout) :: self
     class(aerosol_tend), intent(in)  :: aero_tend
-    class(physics_state), intent(inout) :: state
     real(r8), intent(in)             :: dt
 
     ! local
@@ -916,26 +915,26 @@ contains
     select type(aero_tend)
     type is(fanci_aerosol_tend)
 
-    ! update state%q
-    do ibin = 1, self%sec_aero_props%nbins()
-        m = self%num_transport_ndx(ibin)
-        state%q(:ncol,:,m) = state%q(:ncol,:,m) + aero_tend_obj%num_tend(:ncol,:,ibin) * dt
-    end do
-        
-    do irange = 1, self%sec_aero_props%nranges()
-        do ispec = 1, self%range_nspecies(irange)
-            m = self%aero_range_state(irange)%transport_ndx(ispec)
-            state%q(:ncol,:,m) = state%q(:ncol,:,m) + aero_tend_obj%mmr_tend(:ncol,:,irange,ispec) * dt
+        ! update state%q
+        do ibin = 1, self%sec_aero_props%nbins()
+            m = self%num_transport_ndx(ibin)
+            self%state%q(:ncol,:,m) = self%state%q(:ncol,:,m) + aero_tend%num_tend(:ncol,:,ibin) * dt
         end do
-    end do
 
-    ! update cloudbourne tracers
+        do irange = 1, self%sec_aero_props%nranges()
+            do ispec = 1, self%sec_aero_props%range_nspecies(irange)
+                m = self%aero_range_state(irange)%transport_ndx(ispec)
+                self%state%q(:ncol,:,m) = self%state%q(:ncol,:,m) + aero_tend%mmr_tend(:ncol,:,irange,ispec) * dt
+            end do
+        end do
+
+        ! update cloudbourne tracers
         self%bin_numconc_cw = self%bin_numconc_cw + aero_tend%num_cw_tend
         do irange = 1, self%sec_aero_props%nranges()
-            self%aero_range_state(irange)%mmr_cw(:,:,:) = self%aero_range_state(irange)%mmr_cw(:,:,:) &
-                        + aero_tend%mmr_cw_tend(:,:,irange,self%sec_aero_props%range_nspecies(irange))
+            self%aero_range_state(irange)%mmr_cw(:ncol,:,:self%sec_aero_props%range_nspecies(irange)) = self%aero_range_state(irange)%mmr_cw(:ncol,:,:self%sec_aero_props%range_nspecies(irange)) &
+                        + aero_tend%mmr_cw_tend(:ncol,:,irange,:self%sec_aero_props%range_nspecies(irange))
             ! update other internal range variables
-            self%update_range(irange, self%ncol)
+            call self%update_range(irange, self%ncol)
         end do
     class default
         call endrun(subname//': aero_tend is not of type fanci_aerosol_tend')
@@ -955,7 +954,7 @@ contains
     logical, intent(in), optional :: ambient
 
     character(len=*), parameter :: subname = 'tend_constructor'
-    
+
     select type(aero_props)
     type is(fanci_aerosol_properties)
         allocate(newobj%num_tend(ncol, nlev, aero_props%nbins()))
@@ -982,11 +981,11 @@ contains
 
         newobj%num_tend = 0._r8
         newobj%mmr_tend = 0._r8
-    
+
     class default
         call endrun(subname//': aero_props is not of type fanci_aerosol_properties')
     end select
-  
+
 end function tend_constructor
 
   !----------------------------------------------------------------------------------------------------
